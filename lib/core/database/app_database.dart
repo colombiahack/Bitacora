@@ -12,7 +12,7 @@ class AppDatabase {
   final Database db;
 
   static const String fileName = 'bitacora_de_vuelos.db';
-  static const int _dbVersion = 3;
+  static const int _dbVersion = 4;
 
   static Future<AppDatabase> open() async {
     final path = p.join(await getDatabasesPath(), fileName);
@@ -60,6 +60,7 @@ class AppDatabase {
           CHECK (totalFlightMinutes >= 0),
         status TEXT NOT NULL DEFAULT 'ACTIVE'
           CHECK (status IN ('ACTIVE','MAINTENANCE')),
+        maxWindKmh REAL NOT NULL DEFAULT 0,
         updatedAt TEXT NOT NULL,
         synced INTEGER NOT NULL DEFAULT 0
       )
@@ -122,6 +123,7 @@ class AppDatabase {
     ''');
 
     _createExtraTables(batch);
+    _createDayNoteTable(batch);
 
     await batch.commit(noResult: true);
   }
@@ -191,6 +193,7 @@ class AppDatabase {
   /// Migraciones (sin tocar los datos existentes):
   ///  * v1 -> v2 añade las tablas adicionales.
   ///  * v2 -> v3 añade los datos RAC 100 a los vuelos y al piloto.
+  ///  * v3 -> v4 añade el viento máximo por aeronave y las notas del día.
   static Future<void> _onUpgrade(Database db, int oldV, int newV) async {
     if (oldV < 2) {
       final batch = db.batch();
@@ -207,5 +210,22 @@ class AppDatabase {
         ..execute("ALTER TABLE pilot_profile ADD COLUMN operatorCertificate TEXT NOT NULL DEFAULT ''");
       await batch.commit(noResult: true);
     }
+    if (oldV < 4) {
+      final batch = db.batch()
+        ..execute('ALTER TABLE aircraft ADD COLUMN maxWindKmh REAL NOT NULL DEFAULT 0');
+      _createDayNoteTable(batch);
+      await batch.commit(noResult: true);
+    }
+  }
+
+  /// Notas del día (una fila por fecha, 'yyyy-MM-dd').
+  static void _createDayNoteTable(Batch batch) {
+    batch.execute('''
+      CREATE TABLE day_note (
+        date TEXT PRIMARY KEY,
+        notes TEXT NOT NULL DEFAULT '',
+        updatedAt TEXT NOT NULL
+      )
+    ''');
   }
 }

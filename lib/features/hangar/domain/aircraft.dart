@@ -13,6 +13,7 @@ class Aircraft {
     this.mtowKg = 0,
     this.totalFlightMinutes = 0,
     this.status = AircraftStatus.active,
+    this.maxWindKmh = 0,
     DateTime? updatedAt,
   }) : updatedAt = updatedAt ?? DateTime.now();
 
@@ -29,6 +30,9 @@ class Aircraft {
   /// Tiempo total acumulado en vuelos reales (el simulador no suma).
   final int totalFlightMinutes;
   final AircraftStatus status;
+
+  /// Viento máximo que soporta (km/h), según el fabricante. 0 = sin definir.
+  final double maxWindKmh;
   final DateTime updatedAt;
 
   bool get isUas => category == AircraftCategory.uas;
@@ -48,6 +52,7 @@ class Aircraft {
         'mtowKg': mtowKg,
         'totalFlightMinutes': totalFlightMinutes,
         'status': status.code,
+        'maxWindKmh': maxWindKmh,
         'updatedAt': updatedAt.toIso8601String(),
       };
 
@@ -63,6 +68,7 @@ class Aircraft {
         mtowKg: asDouble(j['mtowKg']),
         totalFlightMinutes: asInt(j['totalFlightMinutes']),
         status: AircraftStatus.fromCode(j['status'] as String?),
+        maxWindKmh: asDouble(j['maxWindKmh']),
         updatedAt: asDateOrNull(j['updatedAt']),
       );
 }
