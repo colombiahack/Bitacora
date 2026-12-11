@@ -39,6 +39,10 @@ dependencies:
   path_provider: ^2.1.5
   share_plus: ^10.1.4
 
+  # Visor geográfico UAS de la Aerocivil (mapa embebido + abrir en navegador)
+  webview_flutter: ^4.10.0
+  url_launcher: ^6.3.1
+
   # --- Sincronización en la nube (opcional, descomentar al activar Firestore) ---
   # firebase_core: ^3.8.0
   # cloud_firestore: ^5.5.0

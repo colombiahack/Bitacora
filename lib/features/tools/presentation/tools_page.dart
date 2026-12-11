@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'airspace_map_page.dart';
 import 'certificate_page.dart';
 import 'checklists_page.dart';
 import 'documents_page.dart';
@@ -37,6 +38,8 @@ class ToolsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _tile(context, Icons.map_outlined, 'Visor geográfico UAS',
+              'Zonas de no vuelo y restricciones (Aerocivil)', const AirspaceMapPage()),
           _tile(context, Icons.build_circle_outlined, 'Mantenimiento',
               'Tareas programadas por horas o días', const MaintenancePage()),
           _tile(context, Icons.description_outlined, 'Documentos',

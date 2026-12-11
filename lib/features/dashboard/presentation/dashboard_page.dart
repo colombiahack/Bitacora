@@ -5,6 +5,7 @@ import '../../../core/extras_providers.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../tools/presentation/airspace_map_page.dart';
 import '../domain/dashboard_stats.dart';
 
 /// Pantalla de inicio: tarjetas de resumen, alertas y FAB "+ Nuevo Vuelo".
@@ -57,6 +58,20 @@ class DashboardPage extends ConsumerWidget {
                 ),
               ),
             _SummaryGrid(stats: stats),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: Icon(Icons.map_outlined,
+                    color: Theme.of(context).colorScheme.primary),
+                title: const Text('¿Dónde puedo volar?'),
+                subtitle: const Text('Visor geográfico UAS de la Aerocivil'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => const AirspaceMapPage()),
+                ),
+              ),
+            ),
             const SizedBox(height: 20),
             Text('Alertas', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
