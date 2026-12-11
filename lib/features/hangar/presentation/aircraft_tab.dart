@@ -117,6 +117,7 @@ class _AircraftCard extends ConsumerWidget {
           mtowKg: aircraft.mtowKg,
           totalFlightMinutes: aircraft.totalFlightMinutes,
           status: next,
+          maxWindKmh: aircraft.maxWindKmh,
         ));
     ref.refreshData();
   }
@@ -161,6 +162,10 @@ class _AircraftFormState extends ConsumerState<_AircraftForm> {
   late final _model = TextEditingController(text: widget.existing?.model ?? '');
   late final _serial = TextEditingController(text: widget.existing?.serialNumber ?? '');
   late final _reg = TextEditingController(text: widget.existing?.registrationCode ?? '');
+  late final _maxWind = TextEditingController(
+      text: (widget.existing?.maxWindKmh ?? 0) == 0
+          ? ''
+          : widget.existing!.maxWindKmh.toStringAsFixed(0));
   late final _mtow = TextEditingController(
       text: (widget.existing?.mtowKg ?? 0) == 0 ? '' : '${widget.existing!.mtowKg}');
   late final _minutes = TextEditingController(
@@ -172,7 +177,7 @@ class _AircraftFormState extends ConsumerState<_AircraftForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _model, _serial, _reg, _mtow, _minutes]) {
+    for (final c in [_name, _model, _serial, _reg, _mtow, _minutes, _maxWind]) {
       c.dispose();
     }
     super.dispose();
@@ -192,6 +197,9 @@ class _AircraftFormState extends ConsumerState<_AircraftForm> {
             mtowKg: parseDouble(_mtow.text) ?? 0,
             totalFlightMinutes: int.tryParse(_minutes.text.trim()) ?? 0,
             status: _status,
+            maxWindKmh: _category == AircraftCategory.uas
+                ? parseDouble(_maxWind.text) ?? 0
+                : 0,
           ));
       ref.refreshData();
       if (mounted) Navigator.pop(context);
@@ -300,6 +308,19 @@ class _AircraftFormState extends ConsumerState<_AircraftForm> {
                   ),
                 ],
               ),
+              if (_category == AircraftCategory.uas) ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _maxWind,
+                  keyboardType: kDecimalKeyboard,
+                  decoration: const InputDecoration(
+                    labelText: 'Viento máximo (km/h)',
+                    helperText: 'Según el manual del fabricante. Lo usa "Condiciones del día"',
+                    prefixIcon: Icon(Icons.air),
+                  ),
+                  validator: (v) => optionalNumberValidator(v, min: 0, max: 200),
+                ),
+              ],
               const SizedBox(height: 12),
               DropdownButtonFormField<AircraftStatus>(
                 value: _status,

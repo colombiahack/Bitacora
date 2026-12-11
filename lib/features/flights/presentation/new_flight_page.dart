@@ -408,6 +408,18 @@ class _NewFlightPageState extends ConsumerState<NewFlightPage> {
     final batteries = ref.watch(batteryListProvider).valueOrNull ?? const [];
     final hybrid = ref.watch(pilotProvider).valueOrNull?.hybridEnabled ?? false;
 
+    // Clima enviado desde "Condiciones del día": se aplica una sola vez.
+    final prefill = ref.watch(flightPrefillProvider);
+    if (prefill != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _weatherCtrl.text = prefill.weatherSummary;
+        _windCtrl.text = prefill.windKmh.toStringAsFixed(0);
+        ref.read(flightPrefillProvider.notifier).state = null;
+        showSnack(context, 'Clima del día cargado en el registro');
+      });
+    }
+
     // Aeronaves seleccionables: activas y, si el modo es "Solo UAS", solo drones.
     final aircraftList = aircraftAsync.valueOrNull ?? const <Aircraft>[];
     final selectable = aircraftList

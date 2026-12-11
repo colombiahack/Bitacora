@@ -59,6 +59,21 @@ class AeroRepository {
   Future<void> savePilot(PilotProfile pilot) =>
       _upsert(_db, 'pilot_profile', pilot.toDbMap());
 
+  // ---------------------------------------------------------- Notas del día
+
+  /// Notas del día [date] ('yyyy-MM-dd'); cadena vacía si no hay.
+  Future<String> getDayNote(String date) async {
+    final rows = await _db.query('day_note',
+        columns: ['notes'], where: 'date = ?', whereArgs: [date], limit: 1);
+    return rows.isEmpty ? '' : (rows.first['notes'] as String?) ?? '';
+  }
+
+  Future<void> saveDayNote(String date, String notes) => _db.insert(
+        'day_note',
+        {'date': date, 'notes': notes, 'updatedAt': DateTime.now().toIso8601String()},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+
   // -------------------------------------------------------------- Aeronaves
 
   Future<List<Aircraft>> getAircraft() async {

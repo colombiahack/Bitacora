@@ -36,6 +36,11 @@ extension DataRefresh on WidgetRef {
 /// Pestaña activa de la navegación inferior (0 Inicio, 1 Registro, 2 Historial, 3 Hangar).
 final tabIndexProvider = StateProvider<int>((ref) => 0);
 
+/// Datos de clima que "Condiciones del día" pasa al formulario de vuelo.
+/// El formulario los aplica una vez y vuelve a dejarlo en null.
+typedef FlightPrefill = ({String weatherSummary, double windKmh});
+final flightPrefillProvider = StateProvider<FlightPrefill?>((ref) => null);
+
 /// Tema claro / oscuro / sistema.
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 

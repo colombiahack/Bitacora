@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'airspace_map_page.dart';
 import 'certificate_page.dart';
+import 'day_conditions_page.dart';
 import 'checklists_page.dart';
 import 'documents_page.dart';
 import 'export_page.dart';
@@ -40,6 +41,8 @@ class ToolsPage extends StatelessWidget {
         children: [
           _tile(context, Icons.map_outlined, 'Visor geográfico UAS',
               'Zonas de no vuelo y restricciones (Aerocivil)', const AirspaceMapPage()),
+          _tile(context, Icons.air, 'Condiciones del día',
+              'Pronóstico, viento y notas para planear el vuelo', const DayConditionsPage()),
           _tile(context, Icons.build_circle_outlined, 'Mantenimiento',
               'Tareas programadas por horas o días', const MaintenancePage()),
           _tile(context, Icons.description_outlined, 'Documentos',
