@@ -36,6 +36,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
   late final _name = TextEditingController(text: widget.pilot.fullName);
   late final _doc = TextEditingController(text: widget.pilot.documentId);
   late final _license = TextEditingController(text: widget.pilot.licenseNumber);
+  late final _operator = TextEditingController(text: widget.pilot.operatorCertificate);
 
   late DateTime? _medical = widget.pilot.medicalCertExpiry;
   late bool _hybrid = widget.pilot.hybridEnabled;
@@ -47,6 +48,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     _name.dispose();
     _doc.dispose();
     _license.dispose();
+    _operator.dispose();
     super.dispose();
   }
 
@@ -73,6 +75,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
             // En modo "Solo UAS" el modo preferido siempre es UAS.
             preferredMode: _hybrid ? _preferred : PilotMode.uas,
             hybridEnabled: _hybrid,
+            operatorCertificate: _operator.text.trim(),
           ));
       ref.refreshData();
       if (mounted) showSnack(context, 'Perfil guardado');
@@ -113,9 +116,18 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
           TextFormField(
             controller: _license,
             decoration: const InputDecoration(
-              labelText: 'N.º de licencia / certificado',
-              helperText: 'Ej.: certificado UAS RAC 100',
+              labelText: 'N.º CIPU / licencia',
+              helperText: 'Certificado de Idoneidad Piloto UAS (RAC 100)',
               prefixIcon: Icon(Icons.verified_outlined),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _operator,
+            decoration: const InputDecoration(
+              labelText: 'Certificado de explotador UAS',
+              helperText: 'Solo si haces operaciones comerciales',
+              prefixIcon: Icon(Icons.business_center_outlined),
             ),
           ),
           const SizedBox(height: 12),

@@ -177,7 +177,9 @@ class CertificateService {
           kv([
             ['Nombre', pilot.fullName],
             ['Documento de identidad', pilot.documentId],
-            ['Licencia / certificado', pilot.licenseNumber],
+            ['CIPU / licencia', pilot.licenseNumber],
+            if (pilot.operatorCertificate.isNotEmpty)
+              ['Certificado de explotador UAS', pilot.operatorCertificate],
             ['Modo de operación', pilot.hybridEnabled ? 'Híbrido UAS + Tripulado' : 'Solo UAS'],
           ]),
           heading('PERIODO CERTIFICADO'),

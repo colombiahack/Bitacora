@@ -18,6 +18,7 @@ import '../../../core/utils/id_generator.dart';
 import '../../../core/widgets/ui_helpers.dart';
 import '../../hangar/domain/aircraft.dart';
 import '../../tools/domain/models.dart';
+import '../../tools/presentation/airspace_map_page.dart';
 import '../domain/flight_log.dart';
 
 /// Formulario de registro de vuelo:
@@ -60,6 +61,13 @@ class _NewFlightPageState extends ConsumerState<NewFlightPage> {
   final _weatherCtrl = TextEditingController();
   final _windCtrl = TextEditingController();
   final _remarksCtrl = TextEditingController();
+  final _authCtrl = TextEditingController();
+  final _observerCtrl = TextEditingController();
+
+  // Datos RAC 100
+  UasOperationCategory? _uasCategory;
+  bool _isNight = false;
+  bool _zoneChecked = false;
 
   String? _aircraftId;
   OperationType? _operation;
@@ -93,6 +101,8 @@ class _NewFlightPageState extends ConsumerState<NewFlightPage> {
       _weatherCtrl,
       _windCtrl,
       _remarksCtrl,
+      _authCtrl,
+      _observerCtrl,
     ]) {
       c.dispose();
     }
@@ -280,6 +290,28 @@ class _NewFlightPageState extends ConsumerState<NewFlightPage> {
     final aircraft = aircraftList.firstWhere((a) => a.id == _aircraftId);
     final checklist = _checklistFor(aircraft.category);
     final operation = _operation!;
+    final rac100 = aircraft.isUas && !operation.isSimulator;
+    final altitude = parseDouble(_altCtrl.text);
+
+    // Alertas RAC 100: no bloquean, pero el piloto debe confirmarlas.
+    if (rac100) {
+      final warnings = [
+        if (altitude != null && altitude > Rac100.maxAltitudeAglMeters)
+          'La altitud (${altitude.toStringAsFixed(0)} m) supera el máximo de '
+              '${Rac100.maxAltitudeAglMeters.toStringAsFixed(0)} m (400 ft).',
+        if (!_zoneChecked)
+          'No marcaste que revisaste la zona en el Visor Geográfico UAS.',
+      ];
+      if (warnings.isNotEmpty) {
+        final go = await confirmDialog(
+          context,
+          title: 'Revisa antes de guardar',
+          message: warnings.map((w) => '• $w').join('\n\n'),
+          confirmLabel: 'Guardar de todos modos',
+        );
+        if (!go || !mounted) return;
+      }
+    }
 
     final flight = FlightLog(
       id: newId(),
@@ -294,11 +326,18 @@ class _NewFlightPageState extends ConsumerState<NewFlightPage> {
       locationName: _locationCtrl.text.trim(),
       latitude: parseDouble(_latCtrl.text),
       longitude: parseDouble(_lngCtrl.text),
-      maxAltitudeAglMeters: parseDouble(_altCtrl.text),
+      maxAltitudeAglMeters: altitude,
       weatherSummary: _weatherCtrl.text.trim(),
       windSpeedKmh: parseDouble(_windCtrl.text),
       preFlightChecklistPassed: _checked.length == checklist.length,
       remarks: _remarksCtrl.text.trim(),
+      uasCategory: rac100 ? _uasCategory : null,
+      flightAuthorization: rac100 && (_uasCategory?.requiresAuthorization ?? false)
+          ? _authCtrl.text.trim()
+          : '',
+      observerName: rac100 ? _observerCtrl.text.trim() : '',
+      isNight: rac100 && _isNight,
+      zoneChecked: rac100 && _zoneChecked,
     );
 
     setState(() => _saving = true);
@@ -338,11 +377,16 @@ class _NewFlightPageState extends ConsumerState<NewFlightPage> {
       _weatherCtrl,
       _windCtrl,
       _remarksCtrl,
+      _authCtrl,
+      _observerCtrl,
     ]) {
       c.clear();
     }
     setState(() {
       _operation = null;
+      _uasCategory = null;
+      _isNight = false;
+      _zoneChecked = false;
       _batteryIds.clear();
       _checked.clear();
       _photoPaths.clear();
@@ -386,6 +430,7 @@ class _NewFlightPageState extends ConsumerState<NewFlightPage> {
         selected.isUas &&
         _operation != null &&
         !_operation!.isSimulator;
+    final showRac100 = showBatteries; // mismo criterio: vuelo UAS real
 
     return Scaffold(
       appBar: AppBar(title: const Text('Registrar vuelo')),
@@ -439,8 +484,13 @@ class _NewFlightPageState extends ConsumerState<NewFlightPage> {
                             : (v) => setState(() {
                                   _operation = v;
                                   if (v?.isSimulator ?? false) _batteryIds.clear();
+                                  // BVLOS solo existe en la categoría específica.
+                                  if (v == OperationType.bvlos) {
+                                    _uasCategory = UasOperationCategory.specific;
+                                  }
                                 }),
                       ),
+                      if (showRac100) ..._buildRac100Fields(),
                       if (showBatteries) ...[
                         const SizedBox(height: 12),
                         Text('Baterías utilizadas',
@@ -535,6 +585,7 @@ class _NewFlightPageState extends ConsumerState<NewFlightPage> {
                         keyboardType: kDecimalKeyboard,
                         decoration: const InputDecoration(
                           labelText: 'Altitud máxima AGL (m)',
+                          helperText: 'Máximo RAC 100: 122 m (400 ft)',
                           prefixIcon: Icon(Icons.height),
                         ),
                         validator: (v) => optionalNumberValidator(v, min: 0),
@@ -657,6 +708,87 @@ class _NewFlightPageState extends ConsumerState<NewFlightPage> {
                   ),
                 ),
     );
+  }
+
+  // --------------------------------------------------------------- RAC 100
+
+  List<Widget> _buildRac100Fields() {
+    final needsObserver = _operation == OperationType.evlos || _isNight;
+    final needsAuth = _uasCategory?.requiresAuthorization ?? false;
+    return [
+      _sectionTitle('Datos RAC 100'),
+      DropdownButtonFormField<UasOperationCategory>(
+        value: _uasCategory,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Categoría de operación *',
+          helperText: 'Abierta: no comercial, hasta 25 kg y VLOS',
+        ),
+        items: [
+          for (final c in UasOperationCategory.values)
+            DropdownMenuItem(value: c, child: Text(c.label)),
+        ],
+        validator: (v) {
+          if (v == null) return 'Selecciona la categoría';
+          if (_operation == OperationType.bvlos && v == UasOperationCategory.open) {
+            return 'BVLOS solo se permite en categoría específica';
+          }
+          return null;
+        },
+        onChanged: (v) => setState(() => _uasCategory = v),
+      ),
+      if (needsAuth) ...[
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _authCtrl,
+          decoration: const InputDecoration(
+            labelText: 'N.º de autorización de vuelo *',
+            helperText: 'Emitida por la Aerocivil para la categoría específica',
+            prefixIcon: Icon(Icons.assignment_turned_in_outlined),
+          ),
+          validator: requiredValidator,
+        ),
+      ],
+      const SizedBox(height: 4),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Vuelo nocturno'),
+        value: _isNight,
+        onChanged: (v) => setState(() => _isNight = v),
+      ),
+      TextFormField(
+        controller: _observerCtrl,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          labelText: needsObserver ? 'Observador(es) *' : 'Observador(es)',
+          helperText: 'Obligatorio en EVLOS y en vuelos nocturnos',
+          prefixIcon: const Icon(Icons.visibility_outlined),
+        ),
+        validator: (v) => needsObserver && (v == null || v.trim().isEmpty)
+            ? 'Indica el observador (EVLOS o vuelo nocturno)'
+            : null,
+      ),
+      const SizedBox(height: 4),
+      CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        value: _zoneChecked,
+        title: const Text('Revisé la zona en el Visor Geográfico UAS'),
+        subtitle: const Text('Sin zonas de no vuelo (ZNVD) ni restricciones'),
+        onChanged: (v) => setState(() => _zoneChecked = v ?? false),
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const AirspaceMapPage()),
+          ),
+          icon: const Icon(Icons.map_outlined),
+          label: const Text('Abrir visor geográfico'),
+        ),
+      ),
+    ];
   }
 
   Widget _sectionTitle(String text) => Padding(

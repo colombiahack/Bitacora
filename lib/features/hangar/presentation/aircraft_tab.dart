@@ -252,7 +252,14 @@ class _AircraftFormState extends ConsumerState<_AircraftForm> {
                     child: TextFormField(
                       controller: _reg,
                       textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(labelText: 'Matrícula / registro'),
+                      decoration: InputDecoration(
+                        labelText: _category == AircraftCategory.uas
+                            ? 'N.º RUAS'
+                            : 'Matrícula',
+                        helperText: _category == AircraftCategory.uas
+                            ? 'Registro UAS ante la Aerocivil'
+                            : null,
+                      ),
                     ),
                   ),
                 ],

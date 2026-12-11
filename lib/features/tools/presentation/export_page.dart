@@ -40,7 +40,8 @@ class _ExportPageState extends ConsumerState<ExportPage> {
       final sb = StringBuffer('﻿');
       sb.writeln('Fecha,Despegue,Aterrizaje,Duración (min),Aeronave,Matrícula,'
           'Operación,Baterías,Lugar,Latitud,Longitud,Altitud AGL (m),Clima,'
-          'Viento (km/h),Checklist,Novedades');
+          'Viento (km/h),Checklist,Novedades,Categoría RAC 100,Autorización,'
+          'Nocturno,Observador,Zona verificada');
       for (final f in flights) {
         final a = aById[f.aircraftId];
         final codes = f.batteryIds.map((id) => bById[id]?.code ?? '?').join(' / ');
@@ -61,6 +62,11 @@ class _ExportPageState extends ConsumerState<ExportPage> {
           f.windSpeedKmh?.toString() ?? '',
           f.preFlightChecklistPassed ? 'Completo' : 'Incompleto',
           _csv(f.remarks),
+          _csv(f.uasCategory?.label ?? ''),
+          _csv(f.flightAuthorization),
+          f.uasCategory == null ? '' : (f.isNight ? 'Sí' : 'No'),
+          _csv(f.observerName),
+          f.uasCategory == null ? '' : (f.zoneChecked ? 'Sí' : 'No'),
         ].join(','));
       }
 
