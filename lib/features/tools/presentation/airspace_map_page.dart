@@ -132,20 +132,25 @@ class _AirspaceMapPageState extends State<AirspaceMapPage> {
                 )
               : null,
         ),
-        body: Stack(
-          children: [
-            WebViewWidget(controller: _web),
-            if (_error != null)
-              Positioned.fill(
-                child: ColoredBox(
-                  color: Theme.of(context).colorScheme.surface,
-                  child: _ErrorView(
-                    message: _error!,
-                    onRetry: () => _load(_current),
+        // SafeArea: el mapa termina encima de la barra de navegación del
+        // teléfono, para que botones como "ACEPTO" no queden tapados.
+        body: SafeArea(
+          top: false,
+          child: Stack(
+            children: [
+              WebViewWidget(controller: _web),
+              if (_error != null)
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: Theme.of(context).colorScheme.surface,
+                    child: _ErrorView(
+                      message: _error!,
+                      onRetry: () => _load(_current),
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
