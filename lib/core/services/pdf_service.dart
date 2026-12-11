@@ -140,7 +140,9 @@ class PdfService {
         children: [
           field('Piloto', p.fullName),
           field('Documento', p.documentId),
-          field('Licencia / certificado', p.licenseNumber),
+          field('CIPU / licencia', p.licenseNumber),
+          if (p.operatorCertificate.isNotEmpty)
+            field('Cert. explotador UAS', p.operatorCertificate),
           field(
               'Certificado médico vence',
               p.medicalCertExpiry == null ? '' : kDateFmt.format(p.medicalCertExpiry!)),
@@ -162,6 +164,7 @@ class PdfService {
       'Lugar',
       'Alt. máx (m)',
       'Check',
+      'RAC 100',
       'Novedades',
     ];
 
@@ -180,6 +183,7 @@ class PdfService {
               ? ''
               : flights[i].maxAltitudeAglMeters!.toStringAsFixed(0),
           flights[i].preFlightChecklistPassed ? 'Sí' : 'No',
+          flights[i].rac100Summary,
           flights[i].remarks,
         ],
     ];
@@ -210,19 +214,21 @@ class PdfService {
         8: pw.Alignment.center,
         9: pw.Alignment.center,
         10: pw.Alignment.centerLeft,
+        11: pw.Alignment.centerLeft,
       },
       columnWidths: {
         0: const pw.FixedColumnWidth(22),
         1: const pw.FixedColumnWidth(52),
-        2: const pw.FixedColumnWidth(100),
+        2: const pw.FixedColumnWidth(85),
         3: const pw.FixedColumnWidth(62),
         4: const pw.FixedColumnWidth(36),
         5: const pw.FixedColumnWidth(36),
         6: const pw.FixedColumnWidth(46),
-        7: const pw.FixedColumnWidth(110),
+        7: const pw.FixedColumnWidth(90),
         8: const pw.FixedColumnWidth(42),
         9: const pw.FixedColumnWidth(32),
-        10: const pw.FlexColumnWidth(),
+        10: const pw.FixedColumnWidth(105),
+        11: const pw.FlexColumnWidth(),
       },
     );
   }

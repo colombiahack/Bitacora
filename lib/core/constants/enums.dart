@@ -58,6 +58,7 @@ enum BatteryHealth {
 enum OperationType {
   vlos('VLOS', 'VLOS (a la vista)'),
   bvlos('BVLOS', 'BVLOS (más allá de la vista)'),
+  evlos('EVLOS', 'EVLOS (con observador)'),
   simulator('SIMULATOR', 'Simulador'),
   training('TRAINING', 'Entrenamiento'),
   inspection('INSPECTION', 'Inspección'),
@@ -80,6 +81,7 @@ enum OperationType {
       category == AircraftCategory.uas
           ? const [
               OperationType.vlos,
+              OperationType.evlos,
               OperationType.bvlos,
               OperationType.inspection,
               OperationType.photogrammetry,
@@ -92,4 +94,31 @@ enum OperationType {
               OperationType.training,
               OperationType.simulator,
             ];
+}
+
+/// Categoría de operación UAS según el RAC 100 (la categoría certificada no
+/// está regulada por el RAC 100, por eso no aparece).
+enum UasOperationCategory {
+  open('OPEN', 'Abierta'),
+  specific('SPECIFIC', 'Específica');
+
+  const UasOperationCategory(this.code, this.label);
+  final String code;
+  final String label;
+
+  /// La categoría específica exige una autorización de vuelo de la Aerocivil.
+  bool get requiresAuthorization => this == UasOperationCategory.specific;
+
+  static UasOperationCategory? fromCodeOrNull(String? code) {
+    for (final e in UasOperationCategory.values) {
+      if (e.code == code) return e;
+    }
+    return null;
+  }
+}
+
+/// Límites del RAC 100 usados para las alertas del formulario de vuelo.
+abstract final class Rac100 {
+  /// Altura máxima de vuelo: 400 ft (122 m) sobre el terreno.
+  static const double maxAltitudeAglMeters = 122;
 }

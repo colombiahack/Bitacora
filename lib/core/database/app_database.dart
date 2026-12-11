@@ -12,7 +12,7 @@ class AppDatabase {
   final Database db;
 
   static const String fileName = 'bitacora_de_vuelos.db';
-  static const int _dbVersion = 2;
+  static const int _dbVersion = 3;
 
   static Future<AppDatabase> open() async {
     final path = p.join(await getDatabasesPath(), fileName);
@@ -40,7 +40,8 @@ class AppDatabase {
         medicalCertExpiry TEXT,
         preferredMode TEXT NOT NULL DEFAULT 'UAS'
           CHECK (preferredMode IN ('UAS','MANNED')),
-        hybridEnabled INTEGER NOT NULL DEFAULT 0
+        hybridEnabled INTEGER NOT NULL DEFAULT 0,
+        operatorCertificate TEXT NOT NULL DEFAULT ''
       )
     ''');
 
@@ -99,6 +100,11 @@ class AppDatabase {
         windSpeedKmh REAL,
         preFlightChecklistPassed INTEGER NOT NULL DEFAULT 0,
         remarks TEXT NOT NULL DEFAULT '',
+        uasCategory TEXT,
+        flightAuthorization TEXT NOT NULL DEFAULT '',
+        observerName TEXT NOT NULL DEFAULT '',
+        isNight INTEGER NOT NULL DEFAULT 0,
+        zoneChecked INTEGER NOT NULL DEFAULT 0,
         updatedAt TEXT NOT NULL,
         synced INTEGER NOT NULL DEFAULT 0
       )
@@ -182,11 +188,23 @@ class AppDatabase {
     ''');
   }
 
-  /// Migraciones: v1 -> v2 añade las tablas adicionales sin tocar los datos.
+  /// Migraciones (sin tocar los datos existentes):
+  ///  * v1 -> v2 añade las tablas adicionales.
+  ///  * v2 -> v3 añade los datos RAC 100 a los vuelos y al piloto.
   static Future<void> _onUpgrade(Database db, int oldV, int newV) async {
     if (oldV < 2) {
       final batch = db.batch();
       _createExtraTables(batch);
+      await batch.commit(noResult: true);
+    }
+    if (oldV < 3) {
+      final batch = db.batch()
+        ..execute('ALTER TABLE flight_log ADD COLUMN uasCategory TEXT')
+        ..execute("ALTER TABLE flight_log ADD COLUMN flightAuthorization TEXT NOT NULL DEFAULT ''")
+        ..execute("ALTER TABLE flight_log ADD COLUMN observerName TEXT NOT NULL DEFAULT ''")
+        ..execute('ALTER TABLE flight_log ADD COLUMN isNight INTEGER NOT NULL DEFAULT 0')
+        ..execute('ALTER TABLE flight_log ADD COLUMN zoneChecked INTEGER NOT NULL DEFAULT 0')
+        ..execute("ALTER TABLE pilot_profile ADD COLUMN operatorCertificate TEXT NOT NULL DEFAULT ''");
       await batch.commit(noResult: true);
     }
   }

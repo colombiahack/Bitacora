@@ -21,6 +21,11 @@ class FlightLog {
     this.windSpeedKmh,
     this.preFlightChecklistPassed = false,
     this.remarks = '',
+    this.uasCategory,
+    this.flightAuthorization = '',
+    this.observerName = '',
+    this.isNight = false,
+    this.zoneChecked = false,
     DateTime? updatedAt,
   }) : updatedAt = updatedAt ?? DateTime.now();
 
@@ -48,7 +53,31 @@ class FlightLog {
 
   /// Novedades o incidentes.
   final String remarks;
+
+  // --- Datos RAC 100 (solo vuelos UAS reales) ---
+
+  /// Categoría de operación: abierta o específica.
+  final UasOperationCategory? uasCategory;
+
+  /// N.º de autorización de vuelo de la Aerocivil (categoría específica).
+  final String flightAuthorization;
+
+  /// Observador(es) del vuelo (EVLOS y vuelos nocturnos).
+  final String observerName;
+  final bool isNight;
+
+  /// El piloto revisó la zona en el Visor Geográfico UAS (ZNVD) antes de volar.
+  final bool zoneChecked;
   final DateTime updatedAt;
+
+  /// Resumen corto de los datos RAC 100 para el PDF y el CSV.
+  String get rac100Summary => [
+        if (uasCategory != null) uasCategory!.label,
+        if (isNight) 'Nocturno',
+        if (observerName.isNotEmpty) 'Obs.: $observerName',
+        if (flightAuthorization.isNotEmpty) 'Aut.: $flightAuthorization',
+        if (zoneChecked) 'Zona verificada',
+      ].join(' · ');
 
   bool get isSimulator => operationType.isSimulator;
 
@@ -74,6 +103,11 @@ class FlightLog {
         'windSpeedKmh': windSpeedKmh,
         'preFlightChecklistPassed': preFlightChecklistPassed,
         'remarks': remarks,
+        'uasCategory': uasCategory?.code,
+        'flightAuthorization': flightAuthorization,
+        'observerName': observerName,
+        'isNight': isNight,
+        'zoneChecked': zoneChecked,
         'updatedAt': updatedAt.toIso8601String(),
       };
 
@@ -82,6 +116,8 @@ class FlightLog {
   Map<String, dynamic> toDbMap() {
     final map = toJson()..remove('batteryIds');
     map['preFlightChecklistPassed'] = preFlightChecklistPassed ? 1 : 0;
+    map['isNight'] = isNight ? 1 : 0;
+    map['zoneChecked'] = zoneChecked ? 1 : 0;
     return map;
   }
 
@@ -103,6 +139,11 @@ class FlightLog {
         windSpeedKmh: asDoubleOrNull(j['windSpeedKmh']),
         preFlightChecklistPassed: asBool(j['preFlightChecklistPassed']),
         remarks: (j['remarks'] as String?) ?? '',
+        uasCategory: UasOperationCategory.fromCodeOrNull(j['uasCategory'] as String?),
+        flightAuthorization: (j['flightAuthorization'] as String?) ?? '',
+        observerName: (j['observerName'] as String?) ?? '',
+        isNight: asBool(j['isNight']),
+        zoneChecked: asBool(j['zoneChecked']),
         updatedAt: asDateOrNull(j['updatedAt']),
       );
 }

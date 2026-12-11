@@ -11,6 +11,7 @@ class PilotProfile {
     this.medicalCertExpiry,
     this.preferredMode = PilotMode.uas,
     this.hybridEnabled = false,
+    this.operatorCertificate = '',
   });
 
   /// Id fijo: la app maneja un único perfil de piloto.
@@ -27,8 +28,11 @@ class PilotProfile {
   final String fullName;
   final String documentId;
 
-  /// Ej.: certificado UAS RAC 100.
+  /// Certificado de Idoneidad Piloto UAS (CIPU) o licencia de piloto.
   final String licenseNumber;
+
+  /// Certificado de explotador UAS (solo operaciones comerciales).
+  final String operatorCertificate;
   final DateTime? medicalCertExpiry;
   final PilotMode preferredMode;
 
@@ -45,6 +49,7 @@ class PilotProfile {
         'medicalCertExpiry': medicalCertExpiry?.toIso8601String(),
         'preferredMode': preferredMode.code,
         'hybridEnabled': hybridEnabled,
+        'operatorCertificate': operatorCertificate,
       };
 
   /// Mapa para SQLite (los booleanos se guardan como 0/1).
@@ -59,5 +64,6 @@ class PilotProfile {
         medicalCertExpiry: asDateOrNull(j['medicalCertExpiry']),
         preferredMode: PilotMode.fromCode(j['preferredMode'] as String?),
         hybridEnabled: asBool(j['hybridEnabled']),
+        operatorCertificate: (j['operatorCertificate'] as String?) ?? '',
       );
 }

@@ -242,6 +242,14 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
             children: [
               row('Aeronave', aircraft?.displayName ?? 'Eliminada'),
               row('Operación', f.operationType.label),
+              if (f.uasCategory != null) ...[
+                row('Categoría', f.uasCategory!.label),
+                if (f.flightAuthorization.isNotEmpty)
+                  row('Autorización', f.flightAuthorization),
+                row('Nocturno', f.isNight ? 'Sí' : 'No'),
+                row('Observador', f.observerName),
+                row('Zona (visor)', f.zoneChecked ? 'Verificada' : 'No verificada'),
+              ],
               row('Despegue', kTimeFmt.format(f.takeoffTime)),
               row('Aterrizaje', kTimeFmt.format(f.landingTime)),
               row('Duración', fmtDuration(f.durationMinutes)),
