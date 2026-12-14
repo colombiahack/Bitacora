@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/aero_exception.dart';
 import '../../../core/providers.dart';
+import '../../../core/services/kp_service.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/services/weather_service.dart';
 import '../../../core/utils/formatters.dart';
@@ -42,6 +43,7 @@ class _DayConditionsPageState extends ConsumerState<DayConditionsPage> {
   final String _today = kYmd.format(DateTime.now());
 
   List<HourForecast>? _hours;
+  List<KpPoint>? _kp; // null si NOAA no respondió
   DateTime? _updatedAt;
   String? _error;
   bool _loading = false;
@@ -72,11 +74,16 @@ class _DayConditionsPageState extends ConsumerState<DayConditionsPage> {
       _error = null;
     });
     try {
+      // El Kp no depende de la ubicación: se pide en paralelo y, si falla,
+      // la pantalla sigue funcionando sin él.
+      final kpFuture = const KpService().fetchSafe();
       final pos = await const LocationService().getCurrentCoordinates();
       final hours = await const WeatherService().fetchDay(pos.latitude, pos.longitude);
+      final kp = await kpFuture;
       if (!mounted) return;
       setState(() {
         _hours = hours;
+        _kp = kp;
         _updatedAt = DateTime.now();
       });
     } on AeroException catch (e) {
@@ -110,8 +117,13 @@ class _DayConditionsPageState extends ConsumerState<DayConditionsPage> {
     final storm = h.weatherCode >= 95;
     final rain = (h.weatherCode >= 51 && h.weatherCode <= 67) ||
         (h.weatherCode >= 80 && h.weatherCode <= 82);
-    if (storm || wind > limit || h.precipProb >= 70) return _Go.no;
-    if (wind > limit * 0.8 || h.precipProb >= 40 || rain || h.visibilityM < 3000) {
+    final kp = KpService.at(_kp, h.time)?.kp ?? 0;
+    if (storm || wind > limit || h.precipProb >= 70 || kp >= 5) return _Go.no;
+    if (wind > limit * 0.8 ||
+        h.precipProb >= 40 ||
+        rain ||
+        h.visibilityM < 3000 ||
+        kp >= 4) {
       return _Go.caution;
     }
     return _Go.ok;
@@ -126,6 +138,9 @@ class _DayConditionsPageState extends ConsumerState<DayConditionsPage> {
       if (h.precipProb >= 40) 'Probabilidad de lluvia ${h.precipProb.toStringAsFixed(0)} %.',
       if (h.visibilityM < 3000)
         'Visibilidad reducida (${(h.visibilityM / 1000).toStringAsFixed(1)} km).',
+      if ((KpService.at(_kp, h.time)?.kp ?? 0) >= 4)
+        'Índice Kp ${KpService.at(_kp, h.time)!.kp.toStringAsFixed(1)}: '
+            '${KpService.at(_kp, h.time)!.gpsEffect.toLowerCase()}.',
     ];
     return parts.join(' ');
   }
@@ -243,8 +258,8 @@ class _DayConditionsPageState extends ConsumerState<DayConditionsPage> {
               ),
               const SizedBox(height: 16),
               Text(
-                'Pronóstico de Open-Meteo, calculado por un modelo. '
-                'No reemplaza la información oficial (METAR).',
+                'Pronóstico de Open-Meteo, calculado por un modelo. Índice Kp de '
+                'NOAA (SWPC). No reemplaza la información oficial (METAR).',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -395,11 +410,13 @@ class _DayConditionsPageState extends ConsumerState<DayConditionsPage> {
           Expanded(child: _small(context, 'Nubes', '${now.cloudCover.toStringAsFixed(0)} %')),
         ],
       ),
+      const SizedBox(height: 8),
+      _kpCard(context, KpService.at(_kp, now.time)),
       const SizedBox(height: 16),
       _title(context, 'Pronóstico por horas'),
       Card(
         child: SizedBox(
-          height: 132,
+          height: 150,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
@@ -422,6 +439,12 @@ class _DayConditionsPageState extends ConsumerState<DayConditionsPage> {
                     Text(h.wind120Kmh.toStringAsFixed(0),
                         style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
                     Text(h.gustKmh.toStringAsFixed(0), style: theme.textTheme.labelSmall),
+                    Text(
+                      KpService.at(_kp, h.time) == null
+                          ? 'Kp –'
+                          : 'Kp ${KpService.at(_kp, h.time)!.kp.toStringAsFixed(0)}',
+                      style: theme.textTheme.labelSmall,
+                    ),
                   ],
                 ),
               );
@@ -442,7 +465,7 @@ class _DayConditionsPageState extends ConsumerState<DayConditionsPage> {
               Text(s == _Go.ok ? 'Apto' : s == _Go.caution ? 'Precaución' : 'No volar',
                   style: theme.textTheme.bodySmall),
             ]),
-          Text('Viento 120 m / ráfaga (km/h)', style: theme.textTheme.bodySmall),
+          Text('Viento 120 m / ráfaga (km/h) / índice Kp', style: theme.textTheme.bodySmall),
         ],
       ),
       const SizedBox(height: 12),
@@ -460,6 +483,37 @@ class _DayConditionsPageState extends ConsumerState<DayConditionsPage> {
         ),
       ),
     ];
+  }
+
+  /// Tarjeta del índice Kp actual: verde < 4, amarillo 4, rojo ≥ 5.
+  Widget _kpCard(BuildContext context, KpPoint? kp) {
+    final t = Theme.of(context).textTheme;
+    if (kp == null) {
+      return Card(
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          leading: const Icon(Icons.public_off),
+          title: const Text('Índice Kp no disponible'),
+          subtitle: Text(_kp == null
+              ? 'No se pudo consultar NOAA. Revisa antes de volar.'
+              : 'NOAA no tiene dato para esta hora.'),
+        ),
+      );
+    }
+    final go = kp.kp >= 5 ? _Go.no : kp.kp >= 4 ? _Go.caution : _Go.ok;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: go.color,
+          child: Text(kp.kp.toStringAsFixed(0),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+        ),
+        title: Text('Índice Kp ${kp.kp.toStringAsFixed(1)} · ${kp.level}',
+            style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+        subtitle: Text('${kp.gpsEffect}. Dato ${kp.kindLabel} de NOAA.'),
+      ),
+    );
   }
 
   Widget _title(BuildContext context, String text) => Padding(
